@@ -5,9 +5,9 @@
 // 기재 순서를 따른다. 해당 없는 항목(가명정보, 자동화된 결정 등)도 "하지 않는다"고 적어 둔다.
 
 /** 시행일. 문구를 바꿀 때 함께 바꾼다. */
-export const PRIVACY_EFFECTIVE_DATE = '2026년 10월 24일'
+export const PRIVACY_EFFECTIVE_DATE = '2026년 12월 5일'
 /** 동의 기록(user_consents.version)에 남는 값. 시행일을 바꿀 때 같이 바꾼다. */
-export const PRIVACY_VERSION = '2026-10-24'
+export const PRIVACY_VERSION = '2026-12-05'
 export const PRIVACY_OPERATOR = '노나내 운영팀'
 export const PRIVACY_CONTACT_EMAIL = 'nonanae.info@gmail.com'
 
@@ -90,6 +90,7 @@ export const PRIVACY_SECTIONS: PolicySection[] = [
       'Supabase Inc. — 회원 인증, 데이터베이스 저장·운영, 인증 메일 발송',
       'Vercel Inc. — 웹 서비스 제공(호스팅)',
       'Cloudflare, Inc. — 봇 방지 확인(Turnstile)',
+      'Anthropic, PBC / OpenAI, L.L.C. — 영수증 사진 인식(가게 이름·금액·날짜 등을 읽어 지출 입력칸 채우기). 영수증 인식을 요청할 때만 처리합니다.',
     ],
   },
   {
@@ -101,6 +102,7 @@ export const PRIVACY_SECTIONS: PolicySection[] = [
       'Supabase Inc. (미국, privacy@supabase.com) — 이전 항목: 이메일, 비밀번호 해시, 이름, 은행명, 계좌번호, 게스트 임시 식별자, 동의 기록, 그룹·참여 요청·지출·영수증 사진·알림 등 서비스 이용 정보 전체, 접속 기록. 저장 위치: 대한민국 서울(Amazon Web Services 서울 리전)의 서버에 저장되며, 운영사인 Supabase Inc.가 관리합니다. 이전 시기·방법: 서비스를 이용할 때마다 암호화된 네트워크로 전송. 보유 기간: 3항의 보유 기간과 같음.',
       'Vercel Inc. (미국, privacy@vercel.com) — 이전 항목: 접속 IP 주소, 접속 일시, 브라우저 정보 등 접속 기록. 저장 위치: Vercel의 전 세계 서버(미국 등). 이전 시기·방법: 웹사이트에 접속할 때 네트워크로 전송. 보유 기간: Vercel의 접속 기록 보관 기간이 지나면 삭제.',
       'Cloudflare, Inc. (미국, privacyquestions@cloudflare.com) — 이전 항목: 접속 IP 주소, 브라우저 정보 등 봇 확인에 필요한 정보. 저장 위치: Cloudflare의 전 세계 서버(미국 등). 이전 시기·방법: 로그인·회원가입·비밀번호 재설정·게스트 참여 등 봇 확인을 할 때 네트워크로 전송. 보유 기간: 봇 확인 목적을 이루면 Cloudflare 정책에 따라 삭제.',
+      'Anthropic, PBC (미국, privacy@anthropic.com), OpenAI, L.L.C. (미국, privacy@openai.com) — 이전 항목: 영수증 인식을 요청한 영수증 사진과 그 안에 적힌 내용. 저장 위치: 각 사업자의 서버(미국 등). 이전 시기·방법: 영수증 인식을 요청할 때 암호화된 네트워크로 전송. 보유 기간: 인식 결과를 돌려받으면 노나내는 보관을 요청하지 않으며, 각 사업자의 API 데이터 보관 정책에 따라 일정 기간이 지나면 삭제. 이 사업자들은 받은 정보를 자기 인공지능 모델 학습에 쓰지 않습니다. 영수증 인식을 쓰지 않으면 이 이전은 일어나지 않습니다.',
       '국외 이전을 원하지 않으면 회원 탈퇴 또는 서비스 이용을 중단하면 됩니다. 다만 위 이전 없이는 서비스를 제공할 수 없어 이전을 거부하면 서비스를 이용할 수 없습니다.',
     ],
   },
@@ -169,7 +171,7 @@ export const PRIVACY_SECTIONS: PolicySection[] = [
     title: '15. 처리방침의 변경',
     items: [
       `이 방침은 ${PRIVACY_EFFECTIVE_DATE}부터 적용됩니다. 내용이 바뀌면 시행 7일 전(이용자 권리에 중요한 변경은 30일 전)부터 이 페이지에 알립니다.`,
-      '변경 이력: 2026년 10월 12일 최초 시행 → 2026년 10월 24일 개정(서버 위치·국외 이전 내용 구체화, 위탁 항목 분리, 보호책임자·구제 방법·파기 절차·자동 수집 장치 거부 방법 추가, 게스트에게 계좌번호가 보이지 않도록 바뀐 내용 반영, 이용약관 동의 기록 추가).',
+      '변경 이력: 2026년 10월 12일 최초 시행 → 2026년 10월 24일 개정(서버 위치·국외 이전 내용 구체화, 위탁 항목 분리, 보호책임자·구제 방법·파기 절차·자동 수집 장치 거부 방법 추가, 게스트에게 계좌번호가 보이지 않도록 바뀐 내용 반영, 이용약관 동의 기록 추가) → 2026년 12월 5일 개정(영수증 사진 인식을 위한 Anthropic·OpenAI 처리 위탁·국외 이전 추가).',
     ],
   },
 ]
