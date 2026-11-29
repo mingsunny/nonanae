@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allTouched, fillFromPayment, paymentLabel, scanMessage } from './receiptScan'
+import { allTouched, canSwitchToPaymentCurrency, fillFromPayment, paymentLabel, scanMessage } from './receiptScan'
 import type { ScannedPayment, TouchedFields } from './receiptScan'
 
 const untouched: TouchedFields = { amount: false, title: false, spentAt: false, category: false }
@@ -87,11 +87,18 @@ describe('scanMessage', () => {
 
   it('금액이 다르면 함께 알린다', () => {
     const fill = fillFromPayment(bristol, 'USD', { ...untouched, amount: true, title: true, category: true }, 3000)
-    expect(scanMessage(fill, 'USD')).toBe('날짜를 채웠어요. 사진 금액($36.26)이 입력한 금액과 달라요. 맞는지 확인해주세요')
+    expect(scanMessage(fill, 'USD')).toBe('사진 금액($36.26)이 입력한 금액과 달라요')
+  })
+
+  it('통화가 다르면 그룹 통화로 적어 달라고만 한다', () => {
+    expect(scanMessage(fillFromPayment(bristol, 'KRW', untouched), 'KRW')).toBe('통화가 달라 금액은 비워뒀어요. 원화로 입력해주세요')
+    expect(scanMessage(fillFromPayment({ ...bristol, currency: 'OTHER' }, 'USD', untouched), 'USD')).toBe(
+      '통화가 달라 금액은 비워뒀어요. 달러로 입력해주세요',
+    )
   })
 
   it('채운 게 없으면 첨부만 알린다', () => {
-    expect(scanMessage({ currencyMismatch: false }, 'USD')).toBe('사진을 첨부했어요. 채울 빈 칸은 없었어요')
+    expect(scanMessage({ currencyMismatch: false }, 'USD')).toBe('사진을 첨부했어요')
   })
 })
 
@@ -101,5 +108,16 @@ describe('paymentLabel', () => {
       "11/27 · Trader Joe's · $27.54",
     )
     expect(paymentLabel({ ...bristol, merchant: '쿠팡', amount: '39400', currency: 'KRW', date: null })).toBe('쿠팡 · 39,400원')
+  })
+})
+
+describe('canSwitchToPaymentCurrency', () => {
+  it('지출이 없는 그룹에서 통화가 다를 때만 묻는다', () => {
+    expect(canSwitchToPaymentCurrency(bristol, 'KRW', 0, untouched)).toBe(true)
+    expect(canSwitchToPaymentCurrency(bristol, 'KRW', 1, untouched)).toBe(false)
+    expect(canSwitchToPaymentCurrency(bristol, 'USD', 0, untouched)).toBe(false)
+    expect(canSwitchToPaymentCurrency({ ...bristol, currency: 'OTHER' }, 'KRW', 0, untouched)).toBe(false)
+    // 금액을 먼저 적었으면 그 금액의 뜻이 바뀌므로 묻지 않는다
+    expect(canSwitchToPaymentCurrency(bristol, 'KRW', 0, { ...untouched, amount: true })).toBe(false)
   })
 })

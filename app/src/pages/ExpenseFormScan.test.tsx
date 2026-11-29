@@ -50,6 +50,9 @@ const upload = () =>
   )
 const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value
 const toast = () => useToastStore.getState().message
+/** 지출이 하나도 없는 새 그룹 (KRW) */
+const newEmptyGroup = async () => (await useAppStore.getState().createGroup('빈 그룹')).id
+const currencyOf = (groupId: string) => useAppStore.getState().groups.find((g) => g.id === groupId)?.currency
 
 beforeEach(async () => {
   scan.mockReset()
@@ -94,13 +97,42 @@ describe('11 지출 폼: 영수증 인식', () => {
     expect(screen.queryByRole('button', { name: /편의점/ })).toBeNull()
   })
 
-  it('그룹 통화와 다르면 금액은 비워두고 알린다', async () => {
+  it('지출이 있는 그룹에서 통화가 다르면 묻지 않고, 금액을 비워 두고 그룹 통화로 적어 달라고 한다', async () => {
+    const confirm = vi.spyOn(window, 'confirm')
     scan.mockResolvedValue({ payments: [payment({ merchant: 'Ralphs', amount: '14.59', currency: 'USD' })] })
     renderForm()
     await upload()
     await waitFor(() => expect(value('항목명')).toBe('Ralphs'))
+    expect(confirm).not.toHaveBeenCalled()
     expect(value('사용 금액')).toBe('')
-    expect(toast()).toContain('금액은 비워뒀어요')
+    expect(toast()).toBe('통화가 달라 금액은 비워뒀어요. 원화로 입력해주세요')
+    confirm.mockRestore()
+  })
+
+  it('지출이 없는 그룹에서 통화가 다르면 그룹 통화를 바꿀지 묻고, 바꾸면 금액까지 채운다', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    scan.mockResolvedValue({ payments: [payment({ merchant: 'Ralphs', amount: '14.59', currency: 'USD' })] })
+    const groupId = await newEmptyGroup()
+    renderForm(`/groups/${groupId}/expenses/new`)
+    await upload()
+    await waitFor(() => expect(value('사용 금액')).toBe('14.59'))
+    expect(confirm.mock.calls[0][0]).toContain('달러로 바꿀까요')
+    expect(currencyOf(groupId)).toBe('USD')
+    expect(toast()).toBe('통화를 달러로 바꾸고 채웠어요')
+    confirm.mockRestore()
+  })
+
+  it('통화를 바꾸지 않기로 하면 그대로 두고 금액은 비운다', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    scan.mockResolvedValue({ payments: [payment({ merchant: 'Ralphs', amount: '14.59', currency: 'USD' })] })
+    const groupId = await newEmptyGroup()
+    renderForm(`/groups/${groupId}/expenses/new`)
+    await upload()
+    await waitFor(() => expect(value('항목명')).toBe('Ralphs'))
+    expect(value('사용 금액')).toBe('')
+    expect(currencyOf(groupId)).toBe('KRW')
+    expect(toast()).toBe('통화가 달라 금액은 비워뒀어요. 원화로 입력해주세요')
+    confirm.mockRestore()
   })
 
   it('찾은 결제가 없거나 실패해도 사진은 첨부되고, 직접 입력을 안내한다', async () => {

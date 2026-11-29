@@ -17,7 +17,7 @@ import type {
   SplitType,
 } from '../domain/types'
 import { allowsDecimals, formatMoney, parseMoneyInput, toMoneyInput, UNIT_LABEL } from '../domain/currency'
-import { allTouched, fillFromPayment, paymentLabel, scanMessage } from '../domain/receiptScan'
+import { allTouched, canSwitchToPaymentCurrency, CURRENCY_NAME, fillFromPayment, paymentLabel, scanMessage } from '../domain/receiptScan'
 import type { ScannedPayment, TouchedFields } from '../domain/receiptScan'
 import { scanReceipt } from '../api'
 import { RECEIPT_SCAN_FAILED } from '../api/errors'
@@ -53,6 +53,7 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
   const addExpense = useAppStore((s) => s.addExpense)
   const editExpense = useAppStore((s) => s.editExpense)
   const removeExpense = useAppStore((s) => s.removeExpense)
+  const setGroupCurrency = useAppStore((s) => s.setGroupCurrency)
   const { nameOf, me, isMe, isPending } = useGroupView(group)
 
   const currency = group.currency
@@ -163,7 +164,7 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
       const { payments } = await scanReceipt(group.id, image, todayIso())
       if (seq !== scanSeq.current) return
       if (payments.length === 0) showToast('사진에서 결제 금액을 찾지 못했어요. 직접 입력해주세요')
-      else if (payments.length === 1) applyPayment(payments[0])
+      else if (payments.length === 1) await applyPayment(payments[0])
       else setScanChoices(payments)
     } catch (error) {
       if (seq !== scanSeq.current) return
@@ -173,14 +174,28 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
     }
   }
 
-  function applyPayment(payment: ScannedPayment) {
-    const fill = fillFromPayment(payment, currency, touched.current, amount)
+  async function applyPayment(payment: ScannedPayment) {
+    setScanChoices([])
+    // 결제 통화가 그룹 통화와 다를 때: 아직 지출이 없는 그룹이면 그룹 통화를 사진 통화로 바꿀지 묻는다.
+    // 지출이 있으면 통화를 바꿀 수 없으니 금액을 비워 두고 그룹 통화로 바꿔 적어 달라고 한다 (scanMessage)
+    let fillCurrency = currency
+    if (canSwitchToPaymentCurrency(payment, currency, group.expenses.length, touched.current)) {
+      const to = CURRENCY_NAME[payment.currency]
+      if (window.confirm(`사진은 ${to} 결제예요.\n이 그룹의 통화를 ${to}로 바꿀까요?\n(지출이 생기면 통화는 다시 바꿀 수 없어요)`)) {
+        try {
+          await setGroupCurrency(group.id, payment.currency)
+          fillCurrency = payment.currency
+        } catch {
+          // 그 사이 다른 사람이 지출을 추가한 경우 등 — 바꾸지 못했으면 금액을 비워 두는 쪽으로
+        }
+      }
+    }
+    const fill = fillFromPayment(payment, fillCurrency, touched.current, amount)
     if (fill.amountText !== undefined) setAmountText(fill.amountText)
     if (fill.title !== undefined) setTitle(fill.title)
     if (fill.spentAt !== undefined) setSpentAt(fill.spentAt)
     if (fill.category !== undefined) setCategory(fill.category)
-    setScanChoices([])
-    showToast(scanMessage(fill, currency))
+    showToast(fillCurrency !== currency ? `통화를 ${CURRENCY_NAME[fillCurrency]}로 바꾸고 채웠어요` : scanMessage(fill, fillCurrency))
   }
 
   async function submit() {
@@ -231,7 +246,7 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
     <div className={styles.scanChoices} role="group" aria-label="사진에서 찾은 결제">
       <p className={styles.scanHint}>결제가 {scanChoices.length}건 보여요. 이번에 넣을 하나를 골라주세요</p>
       {scanChoices.map((p, i) => (
-        <button key={i} type="button" className={styles.scanChoice} onClick={() => applyPayment(p)}>
+        <button key={i} type="button" className={styles.scanChoice} onClick={() => void applyPayment(p)}>
           {paymentLabel(p)}
         </button>
       ))}

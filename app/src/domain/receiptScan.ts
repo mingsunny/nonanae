@@ -1,7 +1,7 @@
 // 영수증·결제 내역 사진 인식 결과(Edge Function scan-receipt)와, 그 결과를 지출 폼에 채우는 규칙.
 // 인식은 제안일 뿐이다 — 사용자가 이미 손댄 칸은 덮어쓰지 않고, 저장은 사용자가 확인한 뒤에 한다.
 import type { Currency } from './currency'
-import { formatMoney, parseMoneyInput, toMoneyInput, UNIT_LABEL } from './currency'
+import { formatMoney, parseMoneyInput, toMoneyInput } from './currency'
 import { CATEGORIES } from './types'
 import type { Category } from './types'
 
@@ -73,6 +73,22 @@ export function fillFromPayment(
   return fill
 }
 
+/** 문장에 넣는 통화 이름 ("달러로", "원화로") */
+export const CURRENCY_NAME: Record<Currency, string> = { KRW: '원화', USD: '달러' }
+
+/**
+ * 사진의 결제 통화로 그룹 통화를 바꾸자고 물어볼지. 지출이 하나도 없을 때만 바꿀 수 있고(set_group_currency),
+ * 앱이 다루는 통화(KRW·USD)여야 하며, 사용자가 금액을 먼저 적었으면 그 금액의 뜻이 바뀌므로 묻지 않는다.
+ */
+export function canSwitchToPaymentCurrency(
+  payment: ScannedPayment,
+  groupCurrency: Currency,
+  expenseCount: number,
+  touched: TouchedFields,
+): payment is ScannedPayment & { currency: Currency } {
+  return payment.currency !== 'OTHER' && payment.currency !== groupCurrency && expenseCount === 0 && !touched.amount
+}
+
 const FIELD_LABELS: [keyof ScanFill, string][] = [
   ['amountText', '금액'],
   ['title', '항목명'],
@@ -80,22 +96,19 @@ const FIELD_LABELS: [keyof ScanFill, string][] = [
   ['category', '카테고리'],
 ]
 
-/** 채운 결과를 알리는 토스트 문구. 무엇을 채웠는지, 확인할 게 무엇인지 말한다 */
+/**
+ * 채운 결과를 알리는 토스트 문구. 토스트는 잠깐 떴다 사라지므로 가장 중요한 한 가지만 짧게 말한다:
+ * 통화가 달라 비운 금액 > 입력한 금액과 다른 사진 금액 > 채운 칸
+ */
 export function scanMessage(fill: ScanFill, groupCurrency: Currency): string {
+  if (fill.currencyMismatch) return `통화가 달라 금액은 비워뒀어요. ${CURRENCY_NAME[groupCurrency]}로 입력해주세요`
+  if (fill.amountDiffers !== undefined) return `사진 금액(${formatMoney(fill.amountDiffers, groupCurrency)})이 입력한 금액과 달라요`
   const filled = FIELD_LABELS.filter(([key]) => fill[key] !== undefined).map(([, label]) => label)
-  const parts: string[] = []
-  if (filled.length === FIELD_LABELS.length) parts.push('사진 내용을 채웠어요')
-  else if (filled.length > 0) {
-    // 을/를: 마지막 칸 이름의 받침으로 (금액·항목명 → 을, 날짜·카테고리 → 를)
-    const last = filled[filled.length - 1]
-    parts.push(`${filled.join('·')}${last === '금액' || last === '항목명' ? '을' : '를'} 채웠어요`)
-  }
-  if (fill.currencyMismatch) parts.push(`결제 통화가 그룹 통화(${UNIT_LABEL[groupCurrency]})와 달라 금액은 비워뒀어요`)
-  if (fill.amountDiffers !== undefined) {
-    parts.push(`사진 금액(${formatMoney(fill.amountDiffers, groupCurrency)})이 입력한 금액과 달라요`)
-  }
-  if (parts.length === 0) return '사진을 첨부했어요. 채울 빈 칸은 없었어요'
-  return `${parts.join('. ')}. 맞는지 확인해주세요`
+  if (filled.length === 0) return '사진을 첨부했어요'
+  if (filled.length === FIELD_LABELS.length) return '사진 내용을 채웠어요. 맞는지 확인해주세요'
+  // 을/를: 마지막 칸 이름의 받침으로 (금액·항목명 → 을, 날짜·카테고리 → 를)
+  const last = filled[filled.length - 1]
+  return `${filled.join('·')}${last === '금액' || last === '항목명' ? '을' : '를'} 채웠어요. 맞는지 확인해주세요`
 }
 
 /** 결제가 여러 건일 때 고르는 목록에 보여줄 한 줄: "11/27 · Trader Joe's · $27.54" */
