@@ -1,7 +1,7 @@
 // 영수증·결제 내역 사진 인식 결과(Edge Function scan-receipt)와, 그 결과를 지출 폼에 채우는 규칙.
 // 인식은 제안일 뿐이다 — 사용자가 이미 손댄 칸은 덮어쓰지 않고, 저장은 사용자가 확인한 뒤에 한다.
 import type { Currency } from './currency'
-import { formatMoney, parseMoneyInput, toMoneyInput, UNIT_LABEL } from './currency'
+import { formatMoney, parseMoneyInput, toMoneyInput } from './currency'
 import { CATEGORIES } from './types'
 import type { Category } from './types'
 
@@ -38,6 +38,8 @@ export interface ScanFill {
   category?: Category
   /** 결제 통화가 그룹 통화와 달라서 금액을 비워 둠 */
   currencyMismatch: boolean
+  /** currencyMismatch일 때 사진의 결제 통화 */
+  paymentCurrency?: Currency | 'OTHER'
   /** 사용자가 먼저 적은 금액이 사진 금액과 다를 때 사진 금액(최소 단위). 덮어쓰지 않고 알리기만 한다 */
   amountDiffers?: number
 }
@@ -61,7 +63,10 @@ export function fillFromPayment(
 
   const minor = payment.currency === groupCurrency ? parseMoneyInput(payment.amount, groupCurrency) : 0
   if (!touched.amount) {
-    if (payment.currency !== groupCurrency) fill.currencyMismatch = true
+    if (payment.currency !== groupCurrency) {
+      fill.currencyMismatch = true
+      fill.paymentCurrency = payment.currency
+    }
     else if (minor > 0) fill.amountText = toMoneyInput(minor, groupCurrency)
   } else if (minor > 0 && currentAmount > 0 && minor !== currentAmount) {
     fill.amountDiffers = minor
@@ -71,6 +76,22 @@ export function fillFromPayment(
   if (!touched.spentAt && payment.date && ISO_DATE.test(payment.date)) fill.spentAt = payment.date
   if (!touched.category && CATEGORIES.includes(payment.category)) fill.category = payment.category
   return fill
+}
+
+/** 문장에 넣는 통화 이름 ("달러로", "원화로") */
+export const CURRENCY_NAME: Record<Currency, string> = { KRW: '원화', USD: '달러' }
+
+/**
+ * 사진의 결제 통화로 그룹 통화를 바꾸자고 물어볼지. 지출이 하나도 없을 때만 바꿀 수 있고(set_group_currency),
+ * 앱이 다루는 통화(KRW·USD)여야 하며, 사용자가 금액을 먼저 적었으면 그 금액의 뜻이 바뀌므로 묻지 않는다.
+ */
+export function canSwitchToPaymentCurrency(
+  payment: ScannedPayment,
+  groupCurrency: Currency,
+  expenseCount: number,
+  touched: TouchedFields,
+): payment is ScannedPayment & { currency: Currency } {
+  return payment.currency !== 'OTHER' && payment.currency !== groupCurrency && expenseCount === 0 && !touched.amount
 }
 
 const FIELD_LABELS: [keyof ScanFill, string][] = [
@@ -90,9 +111,15 @@ export function scanMessage(fill: ScanFill, groupCurrency: Currency): string {
     const last = filled[filled.length - 1]
     parts.push(`${filled.join('·')}${last === '금액' || last === '항목명' ? '을' : '를'} 채웠어요`)
   }
-  if (fill.currencyMismatch) parts.push(`결제 통화가 그룹 통화(${UNIT_LABEL[groupCurrency]})와 달라 금액은 비워뒀어요`)
   if (fill.amountDiffers !== undefined) {
     parts.push(`사진 금액(${formatMoney(fill.amountDiffers, groupCurrency)})이 입력한 금액과 달라요`)
+  }
+  if (fill.currencyMismatch) {
+    // 금액을 그룹 통화로 바꿔 적어 달라고 한다 (통화를 바꿀 수 없거나 바꾸지 않기로 한 경우)
+    const group = CURRENCY_NAME[groupCurrency]
+    const paid = fill.paymentCurrency && fill.paymentCurrency !== 'OTHER' ? `(${CURRENCY_NAME[fill.paymentCurrency]})` : ''
+    parts.push(`결제 통화${paid}가 그룹 통화(${group})와 달라 금액은 비워뒀어요. ${group}로 바꾼 금액을 입력해주세요`)
+    return parts.join('. ')
   }
   if (parts.length === 0) return '사진을 첨부했어요. 채울 빈 칸은 없었어요'
   return `${parts.join('. ')}. 맞는지 확인해주세요`
