@@ -320,11 +320,12 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
       <div className={styles.body}>
         {!editing && scanCard}
 
-        <label className={fields.label} htmlFor="ex-amount">
+        <label className={`${fields.label} ${fields.required}`} htmlFor="ex-amount">
           사용 금액
         </label>
         <input
           id="ex-amount"
+          aria-required="true"
           className={`${fields.input} num`}
           type="number"
           inputMode={allowsDecimals(currency) ? 'decimal' : 'numeric'}
@@ -338,11 +339,12 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
           }}
         />
 
-        <label className={fields.label} htmlFor="ex-title">
+        <label className={`${fields.label} ${fields.required}`} htmlFor="ex-title">
           항목명
         </label>
         <input
           id="ex-title"
+          aria-required="true"
           className={fields.input}
           type="text"
           placeholder="예) 흑돼지 저녁식사"
@@ -353,11 +355,12 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
           }}
         />
 
-        <label className={fields.label} htmlFor="ex-date">
+        <label className={`${fields.label} ${fields.required}`} htmlFor="ex-date">
           사용 날짜
         </label>
         <input
           id="ex-date"
+          aria-required="true"
           className={fields.input}
           type="date"
           value={spentAt}
@@ -417,7 +420,7 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
         </div>
 
         <div className={fields.label}>
-          함께 사용한 인원 <span className={fields.hint}>(일부만 선택 가능)</span>
+          <span className={fields.required}>함께 사용한 인원</span> <span className={fields.hint}>(일부만 선택 가능)</span>
         </div>
         <div className={styles.people}>
           {group.members.map((m) => {
