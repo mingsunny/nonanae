@@ -195,9 +195,7 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
     if (fill.title !== undefined) setTitle(fill.title)
     if (fill.spentAt !== undefined) setSpentAt(fill.spentAt)
     if (fill.category !== undefined) setCategory(fill.category)
-    showToast(
-      fillCurrency !== currency ? `그룹 통화를 ${CURRENCY_NAME[fillCurrency]}로 바꿨어요. ${scanMessage(fill, fillCurrency)}` : scanMessage(fill, fillCurrency),
-    )
+    showToast(fillCurrency !== currency ? `통화를 ${CURRENCY_NAME[fillCurrency]}로 바꾸고 채웠어요` : scanMessage(fill, fillCurrency))
   }
 
   async function submit() {

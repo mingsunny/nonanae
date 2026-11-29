@@ -105,7 +105,7 @@ describe('11 지출 폼: 영수증 인식', () => {
     await waitFor(() => expect(value('항목명')).toBe('Ralphs'))
     expect(confirm).not.toHaveBeenCalled()
     expect(value('사용 금액')).toBe('')
-    expect(toast()).toContain('원화로 바꾼 금액을 입력해주세요')
+    expect(toast()).toBe('통화가 달라 금액은 비워뒀어요. 원화로 입력해주세요')
     confirm.mockRestore()
   })
 
@@ -118,7 +118,7 @@ describe('11 지출 폼: 영수증 인식', () => {
     await waitFor(() => expect(value('사용 금액')).toBe('14.59'))
     expect(confirm.mock.calls[0][0]).toContain('달러로 바꿀까요')
     expect(currencyOf(groupId)).toBe('USD')
-    expect(toast()).toContain('그룹 통화를 달러로 바꿨어요')
+    expect(toast()).toBe('통화를 달러로 바꾸고 채웠어요')
     confirm.mockRestore()
   })
 
@@ -131,7 +131,7 @@ describe('11 지출 폼: 영수증 인식', () => {
     await waitFor(() => expect(value('항목명')).toBe('Ralphs'))
     expect(value('사용 금액')).toBe('')
     expect(currencyOf(groupId)).toBe('KRW')
-    expect(toast()).toContain('원화로 바꾼 금액을 입력해주세요')
+    expect(toast()).toBe('통화가 달라 금액은 비워뒀어요. 원화로 입력해주세요')
     confirm.mockRestore()
   })
 

@@ -38,8 +38,6 @@ export interface ScanFill {
   category?: Category
   /** 결제 통화가 그룹 통화와 달라서 금액을 비워 둠 */
   currencyMismatch: boolean
-  /** currencyMismatch일 때 사진의 결제 통화 */
-  paymentCurrency?: Currency | 'OTHER'
   /** 사용자가 먼저 적은 금액이 사진 금액과 다를 때 사진 금액(최소 단위). 덮어쓰지 않고 알리기만 한다 */
   amountDiffers?: number
 }
@@ -63,10 +61,7 @@ export function fillFromPayment(
 
   const minor = payment.currency === groupCurrency ? parseMoneyInput(payment.amount, groupCurrency) : 0
   if (!touched.amount) {
-    if (payment.currency !== groupCurrency) {
-      fill.currencyMismatch = true
-      fill.paymentCurrency = payment.currency
-    }
+    if (payment.currency !== groupCurrency) fill.currencyMismatch = true
     else if (minor > 0) fill.amountText = toMoneyInput(minor, groupCurrency)
   } else if (minor > 0 && currentAmount > 0 && minor !== currentAmount) {
     fill.amountDiffers = minor
@@ -101,28 +96,19 @@ const FIELD_LABELS: [keyof ScanFill, string][] = [
   ['category', '카테고리'],
 ]
 
-/** 채운 결과를 알리는 토스트 문구. 무엇을 채웠는지, 확인할 게 무엇인지 말한다 */
+/**
+ * 채운 결과를 알리는 토스트 문구. 토스트는 잠깐 떴다 사라지므로 가장 중요한 한 가지만 짧게 말한다:
+ * 통화가 달라 비운 금액 > 입력한 금액과 다른 사진 금액 > 채운 칸
+ */
 export function scanMessage(fill: ScanFill, groupCurrency: Currency): string {
+  if (fill.currencyMismatch) return `통화가 달라 금액은 비워뒀어요. ${CURRENCY_NAME[groupCurrency]}로 입력해주세요`
+  if (fill.amountDiffers !== undefined) return `사진 금액(${formatMoney(fill.amountDiffers, groupCurrency)})이 입력한 금액과 달라요`
   const filled = FIELD_LABELS.filter(([key]) => fill[key] !== undefined).map(([, label]) => label)
-  const parts: string[] = []
-  if (filled.length === FIELD_LABELS.length) parts.push('사진 내용을 채웠어요')
-  else if (filled.length > 0) {
-    // 을/를: 마지막 칸 이름의 받침으로 (금액·항목명 → 을, 날짜·카테고리 → 를)
-    const last = filled[filled.length - 1]
-    parts.push(`${filled.join('·')}${last === '금액' || last === '항목명' ? '을' : '를'} 채웠어요`)
-  }
-  if (fill.amountDiffers !== undefined) {
-    parts.push(`사진 금액(${formatMoney(fill.amountDiffers, groupCurrency)})이 입력한 금액과 달라요`)
-  }
-  if (fill.currencyMismatch) {
-    // 금액을 그룹 통화로 바꿔 적어 달라고 한다 (통화를 바꿀 수 없거나 바꾸지 않기로 한 경우)
-    const group = CURRENCY_NAME[groupCurrency]
-    const paid = fill.paymentCurrency && fill.paymentCurrency !== 'OTHER' ? `(${CURRENCY_NAME[fill.paymentCurrency]})` : ''
-    parts.push(`결제 통화${paid}가 그룹 통화(${group})와 달라 금액은 비워뒀어요. ${group}로 바꾼 금액을 입력해주세요`)
-    return parts.join('. ')
-  }
-  if (parts.length === 0) return '사진을 첨부했어요. 채울 빈 칸은 없었어요'
-  return `${parts.join('. ')}. 맞는지 확인해주세요`
+  if (filled.length === 0) return '사진을 첨부했어요'
+  if (filled.length === FIELD_LABELS.length) return '사진 내용을 채웠어요. 맞는지 확인해주세요'
+  // 을/를: 마지막 칸 이름의 받침으로 (금액·항목명 → 을, 날짜·카테고리 → 를)
+  const last = filled[filled.length - 1]
+  return `${filled.join('·')}${last === '금액' || last === '항목명' ? '을' : '를'} 채웠어요. 맞는지 확인해주세요`
 }
 
 /** 결제가 여러 건일 때 고르는 목록에 보여줄 한 줄: "11/27 · Trader Joe's · $27.54" */
