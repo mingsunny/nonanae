@@ -1,7 +1,7 @@
 # Supabase에서 할 일 (백엔드 체크리스트)
 
 앱(Vercel)은 `main`에 머지되면 자동 배포되지만, **Supabase(DB·인증 설정)는 손으로 적용**해야 한다.
-아래는 저장소에는 있지만 서버에 적용됐는지 확인되지 않은 것들이다. 마지막 정리: 2026-11-28.
+아래는 저장소에는 있지만 서버에 적용됐는지 확인되지 않은 것들이다. 마지막 정리: 2026-11-28. Claude에게 맡길 때는 저장소 루트의 `CLAUDE.md`가 이 문서를 가리킨다.
 
 ## 1. 지금 무엇이 적용돼 있는지 먼저 확인 (읽기만 함, 안전)
 
@@ -62,12 +62,19 @@ select step, applied from (values
 
 ## 5. 영수증 사진 인식 (Edge Function `scan-receipt`)
 
-지출 추가 화면에서 사진을 올리면 금액·항목명·날짜·카테고리를 채운다. 순서대로:
+지출 추가 화면에서 사진을 올리면 금액·항목명·날짜·카테고리를 채운다. 앱 코드는 이미 `main`에 있다(PR #78).
+함수를 배포하기 전에는 사진을 올리면 "영수증을 읽지 못했어요. 직접 입력해주세요"가 뜨는 게 정상이다 (사진 첨부·지출 등록은 그대로).
 
-1. **SQL 11번** 실행 (위 2번 표)
-2. **API 키 등록**: 대시보드 → Edge Functions → Secrets → `ANTHROPIC_API_KEY` 추가 (Claude API 키, platform.claude.com에서 발급)
+**시점**: 1·2번은 지금 해도 된다. **3번(함수 배포)은 2026-12-05 이후** — 개인정보 처리방침의 Anthropic 국외 이전 조항이 그날 시행되고, 배포하는 순간부터 사진이 Anthropic으로 간다.
+
+준비 (CLI를 쓸 때): `supabase login` → 저장소 루트에서 `supabase link --project-ref <프로젝트 ref>` (대시보드 주소 `supabase.com/dashboard/project/<ref>`의 그 값)
+
+1. **SQL 11번** 실행 (위 2번 표). 1번 확인 SQL에서 11이 `true`면 된 것
+2. **API 키 등록**: 대시보드 → Edge Functions → Secrets → `ANTHROPIC_API_KEY` 추가 (Claude API 키, platform.claude.com에서 발급. 키 값은 사람이 직접 붙여 넣는다)
    - CLI로는 `supabase secrets set ANTHROPIC_API_KEY=sk-ant-...`
-3. **함수 배포**: 저장소 루트에서 `supabase functions deploy scan-receipt` (JWT 확인은 켠 채로 — `--no-verify-jwt` 붙이지 않음)
+   - 확인: `supabase secrets list`에 이름이 보이면 됨 (값은 안 보임)
+3. **함수 배포** (2026-12-05 이후): 저장소 루트에서 `supabase functions deploy scan-receipt` (JWT 확인은 켠 채로 — `--no-verify-jwt` 붙이지 않음)
+   - 확인: `supabase functions list`에 `scan-receipt`가 보이면 됨
 4. 휴대폰으로 확인:
    - 지출 추가 → 영수증 사진 올리기 → "사진을 읽는 중이에요…" 뒤 금액·항목명·날짜가 채워짐
    - 카드 앱 내역 캡처처럼 결제가 여러 건이면 목록에서 하나 고르기
@@ -75,6 +82,16 @@ select step, applied from (values
    - 한 사람당 24시간 30번까지 (`supabase/functions/scan-receipt/index.ts`의 `DAILY_LIMIT`)
 
 비용: Claude Haiku 5.5, 사진 한 장에 약 $0.001.
+
+안 될 때: 대시보드 → Edge Functions → `scan-receipt` → Logs (`[scan-receipt]`로 시작하는 줄)
+
+| 앱에 뜨는 말 | 원인 |
+|---|---|
+| "사진 인식은 서버 준비 중이에요" | SQL 11을 아직 실행하지 않음 (로그 `[scan-receipt] claim`) |
+| "영수증을 읽지 못했어요" + 로그에 `anthropic 401` 또는 API key 관련 메시지 | API 키가 없거나 틀림 → 2번 다시 (secret을 바꾼 뒤엔 함수를 다시 배포) |
+| "영수증을 읽지 못했어요" + 로그 없음 | 함수가 배포되지 않음 → 3번 |
+| "이 그룹의 멤버만 쓸 수 있어요" | 그 그룹 멤버가 아닌 계정으로 시도함 |
+| "오늘은 사진 인식을 더 쓸 수 없어요" | 24시간 30번을 다 씀 (정상 동작) |
 
 ## 6. 토스 미니앱 (보류, main에 없음)
 
