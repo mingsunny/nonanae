@@ -65,7 +65,7 @@ select step, applied from (values
 지출 추가 화면에서 사진을 올리면 금액·항목명·날짜·카테고리를 채운다. 앱 코드는 이미 `main`에 있다(PR #78).
 함수를 배포하기 전에는 사진을 올리면 "영수증을 읽지 못했어요. 직접 입력해주세요"가 뜨는 게 정상이다 (사진 첨부·지출 등록은 그대로).
 
-**시점**: 1·2번은 지금 해도 된다. **3번(함수 배포)은 2026-12-05 이후** — 개인정보 처리방침의 Anthropic 국외 이전 조항이 그날 시행되고, 배포하는 순간부터 사진이 Anthropic으로 간다.
+**시점**: 1→2→3 순서로 바로 진행해도 된다. 처리방침의 Anthropic 국외 이전 조항 시행일은 2026-12-05지만, 아직 실제 사용자가 없어 그 전에 배포해도 된다고 기획자가 결정했다(2026-11-28). 배포하는 순간부터 올린 사진이 Anthropic으로 간다.
 
 준비 (CLI를 쓸 때): `supabase login` → 저장소 루트에서 `supabase link --project-ref <프로젝트 ref>` (대시보드 주소 `supabase.com/dashboard/project/<ref>`의 그 값)
 
@@ -73,7 +73,7 @@ select step, applied from (values
 2. **API 키 등록**: 대시보드 → Edge Functions → Secrets → `ANTHROPIC_API_KEY` 추가 (Claude API 키, platform.claude.com에서 발급. 키 값은 사람이 직접 붙여 넣는다)
    - CLI로는 `supabase secrets set ANTHROPIC_API_KEY=sk-ant-...`
    - 확인: `supabase secrets list`에 이름이 보이면 됨 (값은 안 보임)
-3. **함수 배포** (2026-12-05 이후): 저장소 루트에서 `supabase functions deploy scan-receipt` (JWT 확인은 켠 채로 — `--no-verify-jwt` 붙이지 않음)
+3. **함수 배포**: 저장소 루트에서 `supabase functions deploy scan-receipt` (JWT 확인은 켠 채로 — `--no-verify-jwt` 붙이지 않음)
    - 확인: `supabase functions list`에 `scan-receipt`가 보이면 됨
 4. 휴대폰으로 확인:
    - 지출 추가 → 영수증 사진 올리기 → "사진을 읽는 중이에요…" 뒤 금액·항목명·날짜가 채워짐
