@@ -115,6 +115,35 @@ describe('11 지출 폼: 영수증 인식', () => {
     await waitFor(() => expect(toast()).toBe('오늘은 사진 인식을 더 쓸 수 없어요'))
   })
 
+  it('사진 칸이 금액보다 위에 있다', () => {
+    renderForm()
+    const fileInput = document.querySelector('input[type=file]')!
+    const amount = screen.getByLabelText('사용 금액')
+    expect(fileInput.compareDocumentPosition(amount) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('먼저 적은 금액과 사진 금액이 다르면 금액은 그대로 두고 알린다', async () => {
+    scan.mockResolvedValue({ payments: [payment({})] })
+    renderForm()
+    await userEvent.type(screen.getByLabelText('사용 금액'), '45000')
+    await upload()
+    await waitFor(() => expect(value('항목명')).toBe('흑돼지집'))
+    expect(value('사용 금액')).toBe('45000')
+    expect(toast()).toContain('사진 금액(₩48,000)이 입력한 금액과 달라요')
+  })
+
+  it('네 칸을 모두 직접 입력했으면 인식하지 않고 사진만 첨부한다', async () => {
+    renderForm()
+    await userEvent.type(screen.getByLabelText('사용 금액'), '45000')
+    await userEvent.type(screen.getByLabelText('항목명'), '저녁')
+    await userEvent.clear(screen.getByLabelText('사용 날짜'))
+    await userEvent.type(screen.getByLabelText('사용 날짜'), '2026-11-20')
+    await userEvent.click(screen.getByRole('radio', { name: '식비' }))
+    await upload()
+    await waitFor(() => expect(screen.getByAltText('영수증 미리보기')).toBeTruthy())
+    expect(scan).not.toHaveBeenCalled()
+  })
+
   it('지출 수정 화면에서는 사진만 바꾸고 인식하지 않는다', async () => {
     const expenseId = useAppStore.getState().groups.find((g) => g.id === 'g_jeju')!.expenses[0].id
     renderForm(`/groups/g_jeju/expenses/${expenseId}`)

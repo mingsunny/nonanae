@@ -17,7 +17,7 @@ import type {
   SplitType,
 } from '../domain/types'
 import { allowsDecimals, formatMoney, parseMoneyInput, toMoneyInput, UNIT_LABEL } from '../domain/currency'
-import { fillFromPayment, paymentLabel } from '../domain/receiptScan'
+import { allTouched, fillFromPayment, paymentLabel, scanMessage } from '../domain/receiptScan'
 import type { ScannedPayment, TouchedFields } from '../domain/receiptScan'
 import { scanReceipt } from '../api'
 import { RECEIPT_SCAN_FAILED } from '../api/errors'
@@ -147,8 +147,13 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
     }
     setReceipt(image)
     setScanChoices([])
-    // 새 지출일 때만 사진을 읽어 칸을 채운다 (수정할 때는 이미 채워져 있으므로 사진만 바꾼다)
-    if (!editing) void scan(image)
+    // 새 지출일 때만 사진을 읽어 칸을 채운다 (수정할 때는 이미 채워져 있으므로 사진만 바꾼다).
+    // 네 칸을 모두 직접 입력했으면 채울 게 없으므로 부르지 않는다 (비용·하루 횟수 아끼기)
+    if (!editing && !allTouched(touched.current)) void scan(image)
+    else {
+      scanSeq.current++ // 진행 중이던 이전 사진의 인식 결과는 버린다
+      setScanning(false)
+    }
   }
 
   async function scan(image: string) {
@@ -169,17 +174,13 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
   }
 
   function applyPayment(payment: ScannedPayment) {
-    const fill = fillFromPayment(payment, currency, touched.current)
+    const fill = fillFromPayment(payment, currency, touched.current, amount)
     if (fill.amountText !== undefined) setAmountText(fill.amountText)
     if (fill.title !== undefined) setTitle(fill.title)
     if (fill.spentAt !== undefined) setSpentAt(fill.spentAt)
     if (fill.category !== undefined) setCategory(fill.category)
     setScanChoices([])
-    showToast(
-      fill.currencyMismatch
-        ? `결제 통화가 그룹 통화(${UNIT_LABEL[currency]})와 달라 금액은 비워뒀어요. 나머지는 확인해주세요`
-        : '사진 내용을 채웠어요. 맞는지 확인해주세요',
-    )
+    showToast(scanMessage(fill, currency))
   }
 
   async function submit() {
@@ -224,6 +225,40 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
     return `${nameOf(memberId)}${isMe(memberId) ? ' (나)' : ''}${isPending(member) ? ' (대기중)' : ''}`
   }
 
+  // 새 지출: 사진 칸을 맨 위에 둔다 — 사진부터 올리면 아래 칸이 채워지고, 안 쓰면 그냥 아래 칸을 입력한다.
+  // 수정: 칸이 이미 채워져 있으므로 사진은 첨부일 뿐 → 카테고리 아래에 둔다
+  const receiptField = (
+    <>
+      <div className={fields.label}>
+        영수증 사진 (선택){' '}
+        {!editing && <span className={fields.hint}>올리면 금액·날짜를 채워드려요</span>}
+      </div>
+      <label className={editing || receipt ? styles.upload : `${styles.upload} ${styles.uploadScan}`}>
+        {receipt && <img src={receipt} alt="영수증 미리보기" className={styles.preview} />}
+        <span aria-live="polite">
+          {scanning
+            ? '사진을 읽는 중이에요…'
+            : receipt
+              ? '사진이 첨부되었어요 · 다시 선택하려면 누르세요'
+              : editing
+                ? '눌러서 사진 첨부하기'
+                : '눌러서 영수증·결제 내역 사진 올리기'}
+        </span>
+        <input type="file" accept="image/*" onChange={onReceiptChange} />
+      </label>
+      {scanChoices.length > 0 && (
+        <div className={styles.scanChoices} role="group" aria-label="사진에서 찾은 결제">
+          <p className={styles.scanHint}>결제가 {scanChoices.length}건 보여요. 이번에 넣을 하나를 골라주세요</p>
+          {scanChoices.map((p, i) => (
+            <button key={i} type="button" className={styles.scanChoice} onClick={() => applyPayment(p)}>
+              {paymentLabel(p)}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  )
+
   return (
     <div className={styles.page}>
       {/* 헤더 back: 입력 중인 내용은 저장하지 않고 08로 복귀 */}
@@ -235,6 +270,8 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
       </div>
 
       <div className={styles.body}>
+        {!editing && receiptField}
+
         <label className={fields.label} htmlFor="ex-amount">
           사용 금액
         </label>
@@ -302,31 +339,7 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
           ))}
         </div>
 
-        <div className={fields.label}>
-          영수증 사진 (선택){' '}
-          {!editing && <span className={fields.hint}>올리면 금액·날짜를 채워드려요</span>}
-        </div>
-        <label className={styles.upload}>
-          {receipt && <img src={receipt} alt="영수증 미리보기" className={styles.preview} />}
-          <span aria-live="polite">
-            {scanning
-              ? '사진을 읽는 중이에요…'
-              : receipt
-                ? '사진이 첨부되었어요 · 다시 선택하려면 누르세요'
-                : '눌러서 사진 첨부하기'}
-          </span>
-          <input type="file" accept="image/*" onChange={onReceiptChange} />
-        </label>
-        {scanChoices.length > 0 && (
-          <div className={styles.scanChoices} role="group" aria-label="사진에서 찾은 결제">
-            <p className={styles.scanHint}>결제가 {scanChoices.length}건 보여요. 이번에 넣을 하나를 골라주세요</p>
-            {scanChoices.map((p, i) => (
-              <button key={i} type="button" className={styles.scanChoice} onClick={() => applyPayment(p)}>
-                {paymentLabel(p)}
-              </button>
-            ))}
-          </div>
-        )}
+        {editing && receiptField}
 
         <label className={fields.label} htmlFor="ex-payer">
           결제자

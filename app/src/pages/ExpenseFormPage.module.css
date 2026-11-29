@@ -75,6 +75,13 @@
   cursor: pointer;
 }
 
+.uploadScan {
+  border-color: var(--brand);
+  background: var(--brand-light);
+  color: var(--brand-deep);
+  font-weight: 600;
+}
+
 .upload input {
   position: absolute;
   inset: 0;
