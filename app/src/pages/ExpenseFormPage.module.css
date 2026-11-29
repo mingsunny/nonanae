@@ -75,13 +75,68 @@
   cursor: pointer;
 }
 
-.uploadScan {
-  border-color: var(--brand);
-  background: var(--brand-light);
-  color: var(--brand-deep);
-  font-weight: 600;
+.scanArea {
+  margin-bottom: var(--space-lg);
 }
 
+.scanCard {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1.5px dashed var(--brand);
+  border-radius: var(--radius-lg);
+  background: var(--brand-light);
+  color: var(--brand-deep);
+  cursor: pointer;
+}
+
+.scanCardDone {
+  border-style: solid;
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--ink);
+}
+
+.scanIcon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  background: var(--card);
+  color: var(--brand);
+}
+
+.scanThumb {
+  flex-shrink: 0;
+  width: 44px;
+  height: 56px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.scanText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.scanText strong {
+  font-size: 15px;
+}
+
+.scanCardDone .scanText span {
+  color: var(--ink-soft);
+}
+
+.scanCard input,
 .upload input {
   position: absolute;
   inset: 0;

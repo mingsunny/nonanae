@@ -3,7 +3,7 @@ import type { ChangeEvent } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import Button from '../components/common/Button'
 import fields from '../components/common/Field.module.css'
-import { BackIcon, CheckIcon } from '../components/common/icons'
+import { BackIcon, CameraIcon, CheckIcon } from '../components/common/icons'
 import { CATEGORY_COLORS } from '../domain/constants'
 import { checkSplit, customSharesFromExpense, finalizeParticipants, prefillShares } from '../domain/expenseForm'
 import { splitEqual } from '../domain/settlement'
@@ -227,35 +227,53 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
 
   // 새 지출: 사진 칸을 맨 위에 둔다 — 사진부터 올리면 아래 칸이 채워지고, 안 쓰면 그냥 아래 칸을 입력한다.
   // 수정: 칸이 이미 채워져 있으므로 사진은 첨부일 뿐 → 카테고리 아래에 둔다
-  const receiptField = (
-    <>
-      <div className={fields.label}>
-        영수증 사진 (선택){' '}
-        {!editing && <span className={fields.hint}>올리면 금액·날짜를 채워드려요</span>}
-      </div>
-      <label className={editing || receipt ? styles.upload : `${styles.upload} ${styles.uploadScan}`}>
-        {receipt && <img src={receipt} alt="영수증 미리보기" className={styles.preview} />}
-        <span aria-live="polite">
-          {scanning
-            ? '사진을 읽는 중이에요…'
-            : receipt
-              ? '사진이 첨부되었어요 · 다시 선택하려면 누르세요'
-              : editing
-                ? '눌러서 사진 첨부하기'
-                : '눌러서 영수증·결제 내역 사진 올리기'}
+  const scanChoiceList = scanChoices.length > 0 && (
+    <div className={styles.scanChoices} role="group" aria-label="사진에서 찾은 결제">
+      <p className={styles.scanHint}>결제가 {scanChoices.length}건 보여요. 이번에 넣을 하나를 골라주세요</p>
+      {scanChoices.map((p, i) => (
+        <button key={i} type="button" className={styles.scanChoice} onClick={() => applyPayment(p)}>
+          {paymentLabel(p)}
+        </button>
+      ))}
+    </div>
+  )
+
+  // 새 지출: 화면 맨 위의 "사진으로 채우기" 카드 — 사진부터 올리면 아래 칸이 채워지고, 안 쓰면 그냥 아래 칸을 입력한다
+  const scanCard = (
+    <div className={styles.scanArea}>
+      <label className={receipt && !scanning ? `${styles.scanCard} ${styles.scanCardDone}` : styles.scanCard}>
+        {receipt ? (
+          <img src={receipt} alt="영수증 미리보기" className={styles.scanThumb} />
+        ) : (
+          <span className={styles.scanIcon}>
+            <CameraIcon size={22} />
+          </span>
+        )}
+        <span className={styles.scanText} aria-live="polite">
+          <strong>{scanning ? '사진을 읽는 중이에요…' : receipt ? '사진 첨부됨' : '사진으로 채우기'}</strong>
+          <span>
+            {scanning
+              ? '금액·날짜를 찾고 있어요'
+              : receipt
+                ? '다른 사진으로 바꾸려면 누르세요'
+                : '영수증·결제 내역 사진을 올리면 금액·날짜를 채워드려요'}
+          </span>
         </span>
         <input type="file" accept="image/*" onChange={onReceiptChange} />
       </label>
-      {scanChoices.length > 0 && (
-        <div className={styles.scanChoices} role="group" aria-label="사진에서 찾은 결제">
-          <p className={styles.scanHint}>결제가 {scanChoices.length}건 보여요. 이번에 넣을 하나를 골라주세요</p>
-          {scanChoices.map((p, i) => (
-            <button key={i} type="button" className={styles.scanChoice} onClick={() => applyPayment(p)}>
-              {paymentLabel(p)}
-            </button>
-          ))}
-        </div>
-      )}
+      {scanChoiceList}
+    </div>
+  )
+
+  // 수정: 칸이 이미 채워져 있으므로 사진은 첨부일 뿐 → 카테고리 아래에 둔다
+  const receiptField = (
+    <>
+      <div className={fields.label}>영수증 사진 (선택)</div>
+      <label className={styles.upload}>
+        {receipt && <img src={receipt} alt="영수증 미리보기" className={styles.preview} />}
+        <span>{receipt ? '사진이 첨부되었어요 · 다시 선택하려면 누르세요' : '눌러서 사진 첨부하기'}</span>
+        <input type="file" accept="image/*" onChange={onReceiptChange} />
+      </label>
     </>
   )
 
@@ -270,7 +288,7 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
       </div>
 
       <div className={styles.body}>
-        {!editing && receiptField}
+        {!editing && scanCard}
 
         <label className={fields.label} htmlFor="ex-amount">
           사용 금액
