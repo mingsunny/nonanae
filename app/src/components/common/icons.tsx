@@ -53,6 +53,13 @@ export const ReceiptIcon = (p: IconProps) => (
     <path d="M9 7.5h6M9 11h6" />
   </Svg>
 )
+export const CameraIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+    <circle cx="12" cy="13" r="3.5" />
+  </Svg>
+)
+
 export const TransferIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M7 8h10m0 0-3-3m3 3-3 3M17 16H7m0 0 3-3m-3 3 3 3" />
