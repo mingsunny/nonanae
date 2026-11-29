@@ -1,7 +1,7 @@
 # Supabase에서 할 일 (백엔드 체크리스트)
 
 앱(Vercel)은 `main`에 머지되면 자동 배포되지만, **Supabase(DB·인증 설정)는 손으로 적용**해야 한다.
-아래는 저장소에는 있지만 서버에 적용됐는지 확인되지 않은 것들이다. 마지막 정리: 2026-11-16.
+아래는 저장소에는 있지만 서버에 적용됐는지 확인되지 않은 것들이다. 마지막 정리: 2026-11-28.
 
 ## 1. 지금 무엇이 적용돼 있는지 먼저 확인 (읽기만 함, 안전)
 
@@ -18,7 +18,8 @@ select step, applied from (values
   (7,  '20261025000000_safe_join_policy',            exists (select 1 from pg_proc where proname = 'hand_over_owner')),
   (8,  '20261026000000_user_consents',               exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'user_consents')),
   (9,  '20261027000000_delete_audit_log_on_withdraw', exists (select 1 from pg_proc where proname = 'delete_auth_audit_logs')),
-  (10, '20261116100000_group_currency',              exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'groups' and column_name = 'currency'))
+  (10, '20261116100000_group_currency',              exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'groups' and column_name = 'currency')),
+  (11, '20261128000000_receipt_scan_limit',          exists (select 1 from pg_proc where proname = 'claim_receipt_scan'))
 ) as t(n, step, applied) order by n;
 ```
 
@@ -38,6 +39,7 @@ select step, applied from (values
 | 8 | `20261026000000_user_consents.sql` | 약관·처리방침 동의 기록 | 동의 기록이 안 남음 |
 | 9 | `20261027000000_delete_audit_log_on_withdraw.sql` | 탈퇴 시 인증 로그의 이메일도 삭제 (**7번 다음에**) | 탈퇴해도 인증 로그에 이메일이 남음 |
 | 10 | `20261116100000_group_currency.sql` | **그룹 통화 KRW/USD (PR #72)** | 모든 그룹이 KRW로만 보이고, 통화를 바꾸려 하면 "서버 업데이트 뒤에 쓸 수 있어요" 안내 |
+| 11 | `20261128000000_receipt_scan_limit.sql` | **영수증 사진 인식 하루 횟수 제한 (아래 5번)** | 사진 인식이 "서버 준비 중"으로 거절됨 (지출 등록은 그대로) |
 
 다 실행한 뒤 1번 확인 SQL을 다시 돌려서 전부 `true`인지 본다.
 
@@ -58,7 +60,23 @@ select step, applied from (values
 5. 지출이 있는 그룹에서 통화를 바꾸려 하면 "지출이 있는 그룹은 통화를 바꿀 수 없어요"가 뜨고 그대로
 6. 기존 그룹(SQL 전 데이터)은 모두 KRW 그대로
 
-## 5. 토스 미니앱 (아직 main에 없음)
+## 5. 영수증 사진 인식 (Edge Function `scan-receipt`)
+
+지출 추가 화면에서 사진을 올리면 금액·항목명·날짜·카테고리를 채운다. 순서대로:
+
+1. **SQL 11번** 실행 (위 2번 표)
+2. **API 키 등록**: 대시보드 → Edge Functions → Secrets → `ANTHROPIC_API_KEY` 추가 (Claude API 키, platform.claude.com에서 발급)
+   - CLI로는 `supabase secrets set ANTHROPIC_API_KEY=sk-ant-...`
+3. **함수 배포**: 저장소 루트에서 `supabase functions deploy scan-receipt` (JWT 확인은 켠 채로 — `--no-verify-jwt` 붙이지 않음)
+4. 휴대폰으로 확인:
+   - 지출 추가 → 영수증 사진 올리기 → "사진을 읽는 중이에요…" 뒤 금액·항목명·날짜가 채워짐
+   - 카드 앱 내역 캡처처럼 결제가 여러 건이면 목록에서 하나 고르기
+   - 그룹 통화와 다른 통화의 영수증이면 금액만 비어 있음
+   - 한 사람당 24시간 30번까지 (`supabase/functions/scan-receipt/index.ts`의 `DAILY_LIMIT`)
+
+비용: Claude Haiku 5.5, 사진 한 장에 약 $0.001.
+
+## 6. 토스 미니앱 (보류, main에 없음)
 
 토스 로그인용 SQL·Edge Function·콘솔 설정은 브랜치 `feat/toss-miniapp`(PR #71)의 `docs/toss-miniapp.md`에 따로 있다.
 이 브랜치를 머지하기 전에는 실행하지 않는다.

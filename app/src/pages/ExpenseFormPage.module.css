@@ -75,6 +75,13 @@
   cursor: pointer;
 }
 
+.uploadScan {
+  border-color: var(--brand);
+  background: var(--brand-light);
+  color: var(--brand-deep);
+  font-weight: 600;
+}
+
 .upload input {
   position: absolute;
   inset: 0;
@@ -89,6 +96,36 @@
   margin-bottom: var(--space-sm);
   border-radius: var(--radius-sm);
   object-fit: cover;
+}
+
+.scanChoices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: var(--space-sm);
+}
+
+.scanHint {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}
+
+.scanChoice {
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.scanChoice:active {
+  border-color: var(--brand);
 }
 
 .toggle {
