@@ -92,3 +92,10 @@
   min-height: 1.4em;
   text-align: left;
 }
+
+/* 필수 입력 표시: 라벨 뒤에 빨간 *. 글자가 아닌 CSS로 붙여서 라벨 이름("사용 금액")은 그대로 두고,
+   스크린리더에는 입력칸의 aria-required로 알린다 */
+.required::after {
+  content: ' *';
+  color: var(--brick);
+}
