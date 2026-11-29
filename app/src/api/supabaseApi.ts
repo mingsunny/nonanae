@@ -5,6 +5,7 @@ import type { AuthError, PostgrestError, User as AuthUser } from '@supabase/supa
 import { toCurrency } from '../domain/currency'
 import type { Currency } from '../domain/currency'
 import { parseInviteCode } from '../domain/inviteCode'
+import type { ReceiptScan } from '../domain/receiptScan'
 import { NAME_TOO_LONG_MESSAGE, assertNameLength } from '../domain/name'
 import { PASSWORD_RULE_HINT } from '../domain/password'
 import { PRIVACY_VERSION } from '../domain/privacyPolicy'
@@ -24,7 +25,7 @@ import type {
   SplitType,
   User,
 } from '../domain/types'
-import { CURRENCY_LOCKED_MESSAGE, CURRENT_PASSWORD_MISMATCH, SignUpConfirmationRequired } from './errors'
+import { CURRENCY_LOCKED_MESSAGE, CURRENT_PASSWORD_MISMATCH, RECEIPT_SCAN_FAILED, SignUpConfirmationRequired } from './errors'
 import { CAPTCHA_FAILED_MESSAGE, captchaOptions, getCaptchaToken } from '../lib/captcha'
 import { getSupabase, openedFromRecoveryLink } from '../lib/supabase'
 import { paths } from '../routes/paths'
@@ -1026,6 +1027,24 @@ export async function deleteExpense(expenseId: string): Promise<void> {
   if (error) throw new Error(dbErrorMessage(error))
   // RLS 때문에 내 그룹의 지출이 아니면 "0건 삭제"로 끝나므로 없는 지출로 본다
   if (!data || data.length === 0) throw new Error('존재하지 않는 지출이에요')
+}
+
+/**
+ * 영수증·결제 내역 사진 인식 (Edge Function scan-receipt). 사진은 인식에만 쓰고 함수는 저장하지 않는다.
+ * 함수가 돌려준 안내 문구(하루 횟수 초과 등)가 있으면 그대로 보여준다.
+ */
+export async function scanReceipt(groupId: string, image: string, today: string): Promise<ReceiptScan> {
+  const { data, error } = await getSupabase().functions.invoke<ReceiptScan>('scan-receipt', {
+    body: { groupId, image, today },
+  })
+  if (error || !data) {
+    const context = (error as { context?: unknown } | null)?.context
+    const body = context instanceof Response ? await context.json().catch(() => null) : null
+    const message = typeof body?.error === 'string' ? body.error : null
+    console.warn('[supabase] 영수증 인식 실패', error?.message)
+    throw new Error(message ?? RECEIPT_SCAN_FAILED)
+  }
+  return data
 }
 
 /** 앱 미가입 친구를 이름만으로 추가(12). userId는 null이고 알림은 만들지 않는다(13 알림2). */

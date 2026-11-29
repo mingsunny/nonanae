@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import Button from '../components/common/Button'
@@ -17,6 +17,11 @@ import type {
   SplitType,
 } from '../domain/types'
 import { allowsDecimals, formatMoney, parseMoneyInput, toMoneyInput, UNIT_LABEL } from '../domain/currency'
+import { fillFromPayment, paymentLabel } from '../domain/receiptScan'
+import type { ScannedPayment, TouchedFields } from '../domain/receiptScan'
+import { scanReceipt } from '../api'
+import { RECEIPT_SCAN_FAILED } from '../api/errors'
+import { compressImage, dataUrlBytes } from '../lib/compressImage'
 import { todayIso } from '../lib/format'
 import { paths } from '../routes/paths'
 import { useAppStore } from '../store/appStore'
@@ -25,7 +30,7 @@ import { showToast } from '../store/toastStore'
 import styles from './ExpenseFormPage.module.css'
 
 const SPLIT_LABELS: Record<SplitType, string> = { equal: '균등', ratio: '비율', amount: '금액' }
-/** 영수증 사진 용량 제한 (목업은 localStorage에 저장하므로 작게 제한) */
+/** 영수증 사진 용량 제한 (사진은 줄여서 저장하지만, 줄이지 못한 원본은 이 크기까지만. 목업은 localStorage에 저장하므로 작게 제한) */
 const MAX_RECEIPT_BYTES = 2 * 1024 * 1024
 
 /** 11. 지출 추가 / 수정 — 같은 화면을 재사용하며 :expenseId가 있으면 수정 모드. */
@@ -71,6 +76,12 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
     ),
   )
   const [submitting, setSubmitting] = useState(false)
+  // 영수증 인식: 읽는 중 표시, 결제가 여러 건이면 고를 목록. 사용자가 직접 바꾼 칸은 인식 결과로 덮어쓰지 않는다
+  const [scanning, setScanning] = useState(false)
+  const [scanChoices, setScanChoices] = useState<ScannedPayment[]>([])
+  const touched = useRef<TouchedFields>({ amount: false, title: false, spentAt: false, category: false })
+  // 읽는 중에 사진을 다시 고르면 앞선 결과는 버린다
+  const scanSeq = useRef(0)
 
   // 입력칸은 사람이 읽는 금액(12.34), 계산·저장은 최소 단위 정수(1234센트). KRW는 둘이 같다
   const amount = parseMoneyInput(amountText, currency)
@@ -120,18 +131,55 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
     fillShares(splitType, next)
   }
 
-  function onReceiptChange(e: ChangeEvent<HTMLInputElement>) {
+  async function onReceiptChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    if (file.size > MAX_RECEIPT_BYTES) {
+    // 휴대폰 사진은 줄여서 쓴다. 줄이지 못하면(지원 안 되는 형식) 원본을 2MB까지만 받는다
+    const image = (await compressImage(file)) ?? (await readAsDataUrl(file))
+    if (!image) {
+      showToast('사진을 불러오지 못했어요. 다시 시도해주세요')
+      return
+    }
+    if (dataUrlBytes(image) > MAX_RECEIPT_BYTES) {
       showToast('사진 용량이 너무 커요. 2MB 이하로 골라주세요')
       return
     }
-    const reader = new FileReader()
-    reader.onload = () => setReceipt(typeof reader.result === 'string' ? reader.result : null)
-    reader.onerror = () => showToast('사진을 불러오지 못했어요. 다시 시도해주세요')
-    reader.readAsDataURL(file)
+    setReceipt(image)
+    setScanChoices([])
+    // 새 지출일 때만 사진을 읽어 칸을 채운다 (수정할 때는 이미 채워져 있으므로 사진만 바꾼다)
+    if (!editing) void scan(image)
+  }
+
+  async function scan(image: string) {
+    const seq = ++scanSeq.current
+    setScanning(true)
+    try {
+      const { payments } = await scanReceipt(group.id, image, todayIso())
+      if (seq !== scanSeq.current) return
+      if (payments.length === 0) showToast('사진에서 결제 금액을 찾지 못했어요. 직접 입력해주세요')
+      else if (payments.length === 1) applyPayment(payments[0])
+      else setScanChoices(payments)
+    } catch (error) {
+      if (seq !== scanSeq.current) return
+      showToast(error instanceof Error ? error.message : RECEIPT_SCAN_FAILED)
+    } finally {
+      if (seq === scanSeq.current) setScanning(false)
+    }
+  }
+
+  function applyPayment(payment: ScannedPayment) {
+    const fill = fillFromPayment(payment, currency, touched.current)
+    if (fill.amountText !== undefined) setAmountText(fill.amountText)
+    if (fill.title !== undefined) setTitle(fill.title)
+    if (fill.spentAt !== undefined) setSpentAt(fill.spentAt)
+    if (fill.category !== undefined) setCategory(fill.category)
+    setScanChoices([])
+    showToast(
+      fill.currencyMismatch
+        ? `결제 통화가 그룹 통화(${UNIT_LABEL[currency]})와 달라 금액은 비워뒀어요. 나머지는 확인해주세요`
+        : '사진 내용을 채웠어요. 맞는지 확인해주세요',
+    )
   }
 
   async function submit() {
@@ -199,7 +247,10 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
           step={allowsDecimals(currency) ? '0.01' : '1'}
           placeholder={allowsDecimals(currency) ? '0.00' : '0'}
           value={amountText}
-          onChange={(e) => setAmountText(e.target.value)}
+          onChange={(e) => {
+            touched.current.amount = true
+            setAmountText(e.target.value)
+          }}
         />
 
         <label className={fields.label} htmlFor="ex-title">
@@ -211,7 +262,10 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
           type="text"
           placeholder="예) 흑돼지 저녁식사"
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => {
+            touched.current.title = true
+            setTitle(e.target.value)
+          }}
         />
 
         <label className={fields.label} htmlFor="ex-date">
@@ -222,7 +276,10 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
           className={fields.input}
           type="date"
           value={spentAt}
-          onChange={(e) => setSpentAt(e.target.value)}
+          onChange={(e) => {
+            touched.current.spentAt = true
+            setSpentAt(e.target.value)
+          }}
         />
 
         <div className={fields.label}>카테고리</div>
@@ -235,19 +292,41 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
               aria-checked={c === category}
               className={c === category ? `${styles.chip} ${styles.chipOn}` : styles.chip}
               style={c === category ? { background: CATEGORY_COLORS[c], borderColor: CATEGORY_COLORS[c] } : undefined}
-              onClick={() => setCategory(c)}
+              onClick={() => {
+                touched.current.category = true
+                setCategory(c)
+              }}
             >
               {c}
             </button>
           ))}
         </div>
 
-        <div className={fields.label}>영수증 사진 (선택)</div>
+        <div className={fields.label}>
+          영수증 사진 (선택){' '}
+          {!editing && <span className={fields.hint}>올리면 금액·날짜를 채워드려요</span>}
+        </div>
         <label className={styles.upload}>
           {receipt && <img src={receipt} alt="영수증 미리보기" className={styles.preview} />}
-          <span>{receipt ? '사진이 첨부되었어요 · 다시 선택하려면 누르세요' : '눌러서 사진 첨부하기'}</span>
+          <span aria-live="polite">
+            {scanning
+              ? '사진을 읽는 중이에요…'
+              : receipt
+                ? '사진이 첨부되었어요 · 다시 선택하려면 누르세요'
+                : '눌러서 사진 첨부하기'}
+          </span>
           <input type="file" accept="image/*" onChange={onReceiptChange} />
         </label>
+        {scanChoices.length > 0 && (
+          <div className={styles.scanChoices} role="group" aria-label="사진에서 찾은 결제">
+            <p className={styles.scanHint}>결제가 {scanChoices.length}건 보여요. 이번에 넣을 하나를 골라주세요</p>
+            {scanChoices.map((p, i) => (
+              <button key={i} type="button" className={styles.scanChoice} onClick={() => applyPayment(p)}>
+                {paymentLabel(p)}
+              </button>
+            ))}
+          </div>
+        )}
 
         <label className={fields.label} htmlFor="ex-payer">
           결제자
@@ -345,4 +424,13 @@ function ExpenseForm({ group, editing }: { group: GroupDetail; editing: ExpenseW
       </div>
     </div>
   )
+}
+
+function readAsDataUrl(file: File): Promise<string | null> {
+  return new Promise((resolve) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null)
+    reader.onerror = () => resolve(null)
+    reader.readAsDataURL(file)
+  })
 }

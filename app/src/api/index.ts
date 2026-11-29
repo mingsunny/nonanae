@@ -6,8 +6,9 @@ import type { Currency } from '../domain/currency'
 import { generateInviteCode, parseInviteCode } from '../domain/inviteCode'
 import { memberDisplayName } from '../domain/members'
 import { assertNameLength } from '../domain/name'
+import type { ReceiptScan } from '../domain/receiptScan'
 import { expenseAddedTitle, expenseDeletedTitle, joinRequestTitle } from '../domain/notifications'
-import { CURRENCY_LOCKED_MESSAGE, CURRENT_PASSWORD_MISMATCH } from './errors'
+import { CURRENCY_LOCKED_MESSAGE, CURRENT_PASSWORD_MISMATCH, RECEIPT_SCAN_FAILED } from './errors'
 import type {
   ExpenseInput,
   ExpenseWithParticipants,
@@ -172,6 +173,15 @@ export async function updateExpense(expenseId: string, input: ExpenseInput): Pro
 
   commit()
   return structuredClone({ ...existing, participants: rows })
+}
+
+/**
+ * 영수증·결제 내역 사진(data URL)에서 결제 건을 읽는다. 결과는 폼을 채우는 제안일 뿐 저장하지 않는다.
+ * 목업 모드에는 인식 서버가 없어서 안내 오류를 던진다 (화면은 "직접 입력"으로 안내).
+ */
+export async function scanReceipt(groupId: string, image: string, today: string): Promise<ReceiptScan> {
+  if (USE_SUPABASE) return remote.scanReceipt(groupId, image, today)
+  throw new Error(RECEIPT_SCAN_FAILED)
 }
 
 /** 지출 삭제. 이미 만들어진 알림은 그대로 둔다(13 §5: 알림은 생성 시점에 고정). */
