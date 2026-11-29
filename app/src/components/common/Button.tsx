@@ -1,7 +1,8 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ComponentProps } from 'react'
 import styles from './Button.module.css'
 
-interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
+// ComponentProps<'button'>는 ref까지 포함한다 (React 19는 ref를 일반 prop으로 넘김)
+interface Props extends ComponentProps<'button'> {
   variant?: 'primary' | 'outline'
 }
 
