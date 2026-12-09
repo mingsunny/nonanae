@@ -917,7 +917,7 @@ describe('06·07 초대코드로 참여', () => {
   it('링크의 코드가 잘못됐으면 코드를 채운 채로 에러를 보여준다', async () => {
     await boot({ loggedIn: false })
     renderApp('/join?code=NOPE99')
-    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', '더 이상 쓸 수 없는 초대 링크예요.')
     expect((screen.getByLabelText('초대코드') as HTMLInputElement).value).toBe('NOPE99')
   })
   it('개인 초대 링크의 코드가 잘못됐어도 입력란에는 그룹 코드(6자리)만 채운다', async () => {

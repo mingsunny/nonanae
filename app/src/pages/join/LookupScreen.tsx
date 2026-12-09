@@ -8,11 +8,14 @@ import { paths } from '../../routes/paths'
 import { useAppStore } from '../../store/appStore'
 import styles from './join.module.css'
 
+/** 코드를 못 찾음: 직접 입력한 코드(typed)인지, 링크로 들어와 확인한 코드(link)인지 */
+export type NotFound = false | 'typed' | 'link'
+
 interface Props {
   code: string
   onCodeChange: (code: string) => void
   /** 코드를 찾지 못했을 때 */
-  notFound: boolean
+  notFound: NotFound
   busy: boolean
   onSubmit: () => void
   onBack: () => void
@@ -63,13 +66,17 @@ export default function LookupScreen({ code, onCodeChange, notFound, busy, onSub
         />
         {notFound && (
           <p className={fields.error} role="alert">
-            일치하는 그룹을 찾을 수 없어요. 코드를 다시 확인해주세요.
+            {notFound === 'link'
+              ? '더 이상 쓸 수 없는 초대 링크예요.'
+              : '일치하는 그룹을 찾을 수 없어요. 코드를 다시 확인해주세요.'}
           </p>
         )}
         {notFound && (
           <div className={styles.notFoundHelp}>
             <p className={styles.helpText}>
-              방장이 초대코드를 새로 만들었다면 이전 코드와 초대 링크는 더 이상 쓸 수 없어요. 방장에게 새 초대코드나 링크를 받아주세요.
+              {notFound === 'link'
+                ? '방장이 초대코드를 새로 만들었거나 그룹이 삭제되면 이전 링크는 쓸 수 없어요. 방장에게 새 링크를 받아주세요.'
+                : '방장이 초대코드를 새로 만들었다면 이전 코드와 초대 링크는 더 이상 쓸 수 없어요. 방장에게 새 초대코드나 링크를 받아주세요.'}
             </p>
             {guestGroup && (
               <Button variant="outline" type="button" onClick={() => navigate(paths.groupExpenses(guestGroup.id))}>

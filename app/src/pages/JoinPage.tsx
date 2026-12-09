@@ -11,6 +11,7 @@ import InviteScreen from './join/InviteScreen'
 import type { InviteResolution } from './join/InviteScreen'
 import styles from './join/join.module.css'
 import LookupScreen from './join/LookupScreen'
+import type { NotFound } from './join/LookupScreen'
 import GroupJoinScreen from './join/GroupJoinScreen'
 import RejectedScreen from './join/RejectedScreen'
 import type { PickResolution } from './join/GroupJoinScreen'
@@ -47,7 +48,8 @@ function JoinFlow() {
     fromLink.targetMemberId && parseInviteCode(code).code === fromLink.code
       ? `${fromLink.code}-${fromLink.targetMemberId}`
       : code
-  const [notFound, setNotFound] = useState(false)
+  // 못 찾음: 직접 입력한 코드(typed)인지, 링크로 들어와 자동 확인한 코드(link)인지에 따라 안내 문구가 다르다
+  const [notFound, setNotFound] = useState<NotFound>(false)
   const [busy, setBusy] = useState(false)
   const [pick, setPick] = useState<PickResolution | null>(null)
   const [invite, setInvite] = useState<InviteResolution | null>(null)
@@ -83,12 +85,12 @@ function JoinFlow() {
   }, [setParams])
 
   const lookup = useCallback(
-    async (raw: string) => {
+    async (raw: string, source: 'typed' | 'link' = 'typed') => {
       setBusy(true)
       try {
         const result = await resolveInviteCode(raw)
         if (result.kind === 'not-found') {
-          setNotFound(true)
+          setNotFound(source)
         } else if (result.kind === 'joined') {
           // 재입장(또는 승인 뒤 처음 들어옴)이면 안내 없이 바로 그룹으로 (06 액션 & 결과)
           enterGroup(result.groupId)
@@ -114,7 +116,7 @@ function JoinFlow() {
   useEffect(() => {
     if (codeFromLink !== '' && !autoRan.current) {
       autoRan.current = true
-      void lookup(codeFromLink)
+      void lookup(codeFromLink, 'link')
     }
   }, [codeFromLink, lookup])
 
