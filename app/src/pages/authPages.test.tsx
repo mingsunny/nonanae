@@ -920,6 +920,12 @@ describe('06·07 초대코드로 참여', () => {
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect((screen.getByLabelText('초대코드') as HTMLInputElement).value).toBe('NOPE99')
   })
+  it('개인 초대 링크의 코드가 잘못됐어도 입력란에는 그룹 코드(6자리)만 채운다', async () => {
+    await boot({ loggedIn: false })
+    renderApp('/join?code=nope99-510d7818-21e4-4aeb-ac80-123456789abc')
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect((screen.getByLabelText('초대코드') as HTMLInputElement).value).toBe('NOPE99')
+  })
 
   it('이미 멤버인 그룹의 코드는 승인 없이 바로 그룹으로 간다', async () => {
     const router = renderApp('/join?code=JEJU26')

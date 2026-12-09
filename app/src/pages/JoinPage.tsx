@@ -39,7 +39,14 @@ function JoinFlow() {
   usePrefetchCaptcha(!isLoggedIn)
   const resolveInviteCode = useAppStore((s) => s.resolveInviteCode)
 
-  const [code, setCode] = useState(codeFromLink)
+  // 입력란에는 그룹 코드(6자리)만 보여준다. 개인 초대 링크의 멤버 id 꼬리는 따로 들고 있다가,
+  // 입력란이 그 링크의 그룹 코드 그대로일 때만 다시 붙여 확인한다 (링크 자동 확인이 실패해 입력 화면으로 넘어온 경우)
+  const fromLink = parseInviteCode(codeFromLink)
+  const [code, setCode] = useState(fromLink.code)
+  const fullCode =
+    fromLink.targetMemberId && parseInviteCode(code).code === fromLink.code
+      ? `${fromLink.code}-${fromLink.targetMemberId}`
+      : code
   const [notFound, setNotFound] = useState(false)
   const [busy, setBusy] = useState(false)
   const [pick, setPick] = useState<PickResolution | null>(null)
@@ -121,7 +128,7 @@ function JoinFlow() {
         onEnded={() => {
           // 대기 중에 거절됨 → 같은 코드로 다시 확인하면 거절 화면(또는 요청 전 화면)이 나온다
           setWaiting(null)
-          void lookup(code)
+          void lookup(fullCode)
         }}
       />
     )
@@ -145,10 +152,10 @@ function JoinFlow() {
     return (
       <InviteScreen
         invite={invite}
-        code={code}
+        code={fullCode}
         onBack={backToLookup}
         // 이미 승인된 자리면 바로 멤버가 되므로, 같은 코드로 다시 확인해 그룹(또는 대기 화면)으로 보낸다
-        onRequested={() => void lookup(code)}
+        onRequested={() => void lookup(fullCode)}
       />
     )
   }
@@ -157,10 +164,10 @@ function JoinFlow() {
     return (
       <GroupJoinScreen
         pick={pick}
-        code={code}
+        code={fullCode}
         onBack={() => setPick(null)}
         // 그룹장 없는 그룹이면 바로 멤버가 되므로, 같은 코드로 다시 확인해 그룹(또는 대기 화면)으로 보낸다
-        onRequested={() => void lookup(code)}
+        onRequested={() => void lookup(fullCode)}
       />
     )
   }
@@ -187,7 +194,7 @@ function JoinFlow() {
       }}
       notFound={notFound}
       busy={busy}
-      onSubmit={() => lookup(code)}
+      onSubmit={() => lookup(fullCode)}
       // 로그인 상태면 그룹 목록으로, 아니면 인트로로 (06 액션 & 결과)
       onBack={() => navigate(isLoggedIn ? paths.groups : paths.welcome)}
     />
